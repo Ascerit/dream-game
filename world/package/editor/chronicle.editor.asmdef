@@ -1,0 +1,6 @@
+{
+  "name": "Chronicle.Editor",
+  "rootNamespace": "Chronicle.Editor",
+  "references": ["Chronicle.World"],
+  "includePlatforms": ["Editor"]
+}

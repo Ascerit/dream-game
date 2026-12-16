@@ -1,0 +1,5 @@
+{
+  "name": "Chronicle.World",
+  "rootNamespace": "Chronicle",
+  "noEngineReferences": true
+}

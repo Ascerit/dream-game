@@ -1,0 +1,7 @@
+{
+  "name": "game.chronicle.world",
+  "displayName": "Chronicle World",
+  "version": "0.2.0",
+  "unity": "6000.7",
+  "description": "Reproducible century simulation and editor experiment."
+}
