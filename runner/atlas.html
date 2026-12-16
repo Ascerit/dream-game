@@ -30,16 +30,17 @@ h1{font-size:clamp(29px,3vw,46px);line-height:1.15;letter-spacing:-.7px}
 .timeline{border-top:1px solid var(--line);padding:17px 20px;gap:20px;flex-wrap:wrap}
 #year{min-width:108px;font:26px Georgia,serif;color:var(--gold)}
 .controls{gap:6px}
-button,select{background:#203135;color:var(--text);border:1px solid #465855;border-radius:6px;padding:8px 10px;font:inherit;cursor:pointer}
-button:hover,select:hover{border-color:var(--gold)}button:disabled{opacity:.42;cursor:default}
+button,select,#search{background:#203135;color:var(--text);border:1px solid #465855;border-radius:6px;padding:8px 10px;font:inherit;cursor:pointer}
+button:hover,select:hover,#search:hover,#search:focus{border-color:var(--gold)}button:disabled{opacity:.42;cursor:default}
 #play{min-width:84px;background:var(--gold);color:#182325;border-color:transparent;font-weight:600}
-input{width:100%;accent-color:var(--gold);cursor:pointer;margin:0}
+input[type=range]{width:100%;accent-color:var(--gold);cursor:pointer;margin:0}
 .timebar{flex:1;min-width:155px}
 .ticks{display:flex;justify-content:space-between;color:var(--dim);font-size:11px}
 aside{display:flex;flex-direction:column;min-height:0;padding:18px 18px 0}
 aside h2{font-size:27px}.row .count{color:var(--gold);font-variant-numeric:tabular-nums}
 .picks{display:grid;grid-template-columns:1.2fr 1fr;gap:9px;margin:12px 0}
-select{width:100%;min-width:0;font-size:14px}
+select,#search{width:100%;min-width:0;font-size:14px}
+#search{grid-column:1/-1;cursor:text}#search:focus{outline:1px solid var(--gold);outline-offset:-1px}#search::placeholder{color:var(--dim)}
 #facts{color:#d7e2db;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:12px 0;font-size:13px}
 #facts strong{color:var(--gold);font-weight:500;display:block;margin-bottom:4px}
 .relations{margin-top:9px;display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:8px}
@@ -101,7 +102,7 @@ footer{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
     <option value="coalitions">Коалиции</option><option value="aid">Помощь</option>
     <option value="settlement">Мирные решения</option><option value="power">Власть</option>
     <option value="CouncilVeto">Вето совета</option><option value="conflict">Войны</option><option value="economy">Хозяйство</option>
-  </select></div>
+  </select><input id="search" type="search" placeholder="Поиск по летописи" aria-label="Поиск по летописи" autocomplete="off"></div>
   <div id="facts"></div>
   <div id="list"></div>
  </aside>
@@ -200,7 +201,12 @@ function describe(e){
  case "CouncilVeto":return ["power","Вето совета",a+" · Совет отклонил предложение начать войну с домом "+b+". Текущих войн — "+n+"."];
  }
 }
-const events=data.journal.slice().reverse().map(e=>({...e,text:describe(e)}));
+const events=data.journal.slice().reverse().map(e=>{
+ const text=describe(e);
+ const search=[e.a,e.b,...(e.others||[])].filter(id=>id>=0&&names[id]).map(id=>names[id]);
+ search.push(text[1],text[2]);
+ return {...e,text,search:search.map(s=>s.toLowerCase())};
+});
 function matches(e,filter){
  if(filter==="aid")return e.kind==="AlliedAid"||e.kind==="CoalitionAid";
  if(filter==="coalitions")return e.kind.startsWith("Coalition");
@@ -208,10 +214,10 @@ function matches(e,filter){
  return !filter||e.text[0]===filter||e.kind===filter;
 }
 function chronicle(){
- const filter=$("type").value;
- const subset=events.filter(e=>e.year<=y&&(focus<0||e.a===focus||e.b===focus||e.others?.includes(focus))&&matches(e,filter));
+ const filter=$("type").value,query=$("search").value.trim().toLowerCase();
+ const subset=events.filter(e=>e.year<=y&&(focus<0||e.a===focus||e.b===focus||e.others?.includes(focus))&&matches(e,filter)&&(!query||e.search.some(part=>part.includes(query))));
  $("count").textContent=subset.length;
- $("list").innerHTML=subset.map(e=>'<div class="item"><button data-year="'+e.year+'" aria-label="Год '+e.year+'">'+e.year+'</button><div><span class="'+e.text[0]+'">'+e.text[1]+'</span>'+e.text[2]+'</div></div>').join("")||'<p class="hint">Для выбранного периода таких записей пока нет.</p>';
+ $("list").innerHTML=subset.map(e=>'<div class="item"><button data-year="'+e.year+'" aria-label="Год '+e.year+'">'+e.year+'</button><div><span class="'+e.text[0]+'">'+e.text[1]+'</span>'+e.text[2]+'</div></div>').join("")||'<p class="hint">'+(query?'По запросу записей не найдено.':'Для выбранного периода таких записей пока нет.')+'</p>';
  $("list").scrollTop=0;
 }
 function relations(f){
@@ -265,6 +271,7 @@ function seek(target){stop();y=Math.max(0,Math.min(100,target));render()}
 $("prev").onclick=()=>seek(y-1);$("next").onclick=()=>seek(y+1);
 $("slider").oninput=e=>seek(+e.target.value);
 $("type").onchange=chronicle;
+$("search").oninput=chronicle;
 $("list").onclick=e=>{if(e.target.dataset.year!==undefined)seek(+e.target.dataset.year)};
 $("play").onclick=()=>{
  if(timer!==null){stop();render();return}
