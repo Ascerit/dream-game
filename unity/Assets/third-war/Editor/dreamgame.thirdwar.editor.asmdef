@@ -1,0 +1,6 @@
+{
+  "name": "DreamGame.ThirdWar.Editor",
+  "rootNamespace": "DreamGameEditor",
+  "references": ["DreamGame.ThirdWar"],
+  "includePlatforms": ["Editor"]
+}

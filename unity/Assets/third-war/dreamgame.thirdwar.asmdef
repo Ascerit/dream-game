@@ -1,0 +1,5 @@
+{
+  "name": "DreamGame.ThirdWar",
+  "rootNamespace": "DreamGame",
+  "references": ["Chronicle.World"]
+}
