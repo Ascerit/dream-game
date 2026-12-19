@@ -5,22 +5,34 @@
 .eyebrow { font-size: 15px; color: #d3b575; -unity-font-style: bold; }
 .title { font-size: 54px; -unity-font-style: bold; margin-top: 0; margin-bottom: 4px; }
 .intro { font-size: 17px; color: #c7c7b5; margin-bottom: 20px; }
-.stats, .cases { flex-direction: row; flex-wrap: wrap; }
+.stats, .cases, .season-actions { flex-direction: row; flex-wrap: wrap; }
 .stats { margin-bottom: 22px; }
 .stat { font-size: 17px; color: #d3b575; margin-right: 20px; }
 .heading { font-size: 26px; -unity-font-style: bold; margin-bottom: 4px; }
 .muted { font-size: 14px; color: #c7c7b5; margin-bottom: 10px; }
 .offer, .report { background-color: #252e2b; color: #eee5cf; border-color: #535847; border-width: 1px; border-radius: 6px; margin: 0 0 8px 0; padding: 8px 14px; }
 .offer { align-items: flex-start; }
-.offer:hover, .offer:focus, .offer.selected { background-color: #3a3b2b; border-color: #d3b575; }
-.offer:focus { border-left-width: 4px; padding-left: 11px; }
+.offer:hover, .offer.selected { background-color: #3a3b2b; border-color: #d3b575; }
+.offer:focus { background-color: #3a3b2b; border-color: #f5d992; border-left-width: 4px; padding-left: 11px; }
+.offer:active { background-color: #474530; }
 .offer-title { -unity-font-style: bold; font-size: 17px; }
 .offer-body { font-size: 14px; color: #d7d2c1; }
-.offer Label { -unity-text-align: upper-left; margin: 0; }
+.offer Label { -unity-text-align: upper-left; margin: 0; max-width: 100%; }
 .primary { align-self: flex-start; margin: 8px 0 20px 0; padding: 9px 18px; font-size: 17px; -unity-font-style: bold; color: #19201f; background-color: #d3b575; border-color: #e4c890; }
-.primary:hover, .primary:focus { background-color: #e4c890; }
+.primary, .secondary { border-width: 2px; white-space: normal; max-width: 100%; }
+.primary:hover { background-color: #e4c890; }
+.primary:focus { background-color: #c6a463; border-color: #fff0c3; }
+.primary:active { background-color: #c1a265; }
 .primary:disabled { background-color: #777460; }
 .tally { color: #d3b575; font-size: 18px; margin-bottom: 10px; }
 .vote { font-size: 15px; margin-bottom: 7px; }
-.cases Button { margin: 0 5px 5px 0; padding: 5px 9px; color: #eee5cf; background-color: #333c35; border-color: #626957; }
-.cases Button:hover, .cases Button:focus { border-color: #d3b575; }
+.secondary { padding: 5px 9px; color: #eee5cf; background-color: #333c35; border-color: #626957; }
+.secondary:hover { background-color: #3a3b2b; }
+.secondary:focus { border-color: #f5d992; }
+.secondary:active { background-color: #474530; }
+.cases .secondary { margin: 0 5px 5px 0; }
+.season-actions { margin: 8px 0 16px 0; }
+.season-actions Button { padding: 8px 14px; margin: 0 8px 8px 0; font-size: 16px; }
+.autumn .offer { padding-top: 12px; padding-bottom: 12px; }
+.autumn .offer-body { font-size: 16px; margin-top: 3px; }
+.outcome-line { font-size: 17px; margin-bottom: 7px; }
