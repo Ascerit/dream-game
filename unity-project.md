@@ -8,6 +8,17 @@
 2. В редакторе выбери **Tools → Dream Game → Open White Ford**. Откроется сцена `Assets/third-war/white-ford.unity`.
 3. Нажми **Play**, выбери встречу и нажми **Вынести на голосование**.
 
+## Сборка для Windows x64
+
+Запусти из корня репозитория с установленными Unity CLI и модулем Windows Build Support.
+
+```powershell
+unity build .\unity --target StandaloneWindows64 --output .\unity\builds\windows-checked\dream-game.exe
+unity build run .\unity --build-path .\unity\builds\windows-checked\dream-game.exe
+```
+
+Собранный `.exe`, папка `dream-game_Data` и библиотеки нужны вместе. Папка `unity/builds/` исключена из Git.
+
 ## Где что лежит
 
 - `unity/Assets/third-war/` содержит игровой экран на UI Toolkit, стили и сцену для URP.

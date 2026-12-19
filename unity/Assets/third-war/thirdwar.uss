@@ -13,6 +13,7 @@
 .offer, .report { background-color: #252e2b; color: #eee5cf; border-color: #535847; border-width: 1px; border-radius: 6px; margin: 0 0 8px 0; padding: 8px 14px; }
 .offer { align-items: flex-start; }
 .offer:hover, .offer:focus, .offer.selected { background-color: #3a3b2b; border-color: #d3b575; }
+.offer:focus { border-left-width: 4px; padding-left: 11px; }
 .offer-title { -unity-font-style: bold; font-size: 17px; }
 .offer-body { font-size: 14px; color: #d7d2c1; }
 .offer Label { -unity-text-align: upper-left; margin: 0; }

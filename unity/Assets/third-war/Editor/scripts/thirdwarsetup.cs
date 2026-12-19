@@ -29,9 +29,6 @@ namespace DreamGameEditor
         {
             if (AssetDatabase.LoadAssetAtPath<SceneAsset>(ScenePath) != null)
                 throw new InvalidOperationException($"Scene already exists at {ScenePath}.");
-            var style = AssetDatabase.LoadAssetAtPath<StyleSheet>(RootPath + "/thirdwar.uss");
-            if (style == null) throw new InvalidOperationException("The council stylesheet was not imported.");
-
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var cameraObject = new GameObject("Camera", typeof(Camera));
             var camera = cameraObject.GetComponent<Camera>();
@@ -51,9 +48,6 @@ namespace DreamGameEditor
             AssetDatabase.CreateAsset(panel, PanelPath);
             var screenObject = new GameObject("White Ford Council", typeof(UIDocument), typeof(ThirdWarScreen));
             screenObject.GetComponent<UIDocument>().panelSettings = panel;
-            var screen = new SerializedObject(screenObject.GetComponent<ThirdWarScreen>());
-            screen.FindProperty("theme").objectReferenceValue = style;
-            screen.ApplyModifiedPropertiesWithoutUndo();
             if (!EditorSceneManager.SaveScene(scene, ScenePath))
                 throw new IOException($"Could not save {ScenePath}.");
 

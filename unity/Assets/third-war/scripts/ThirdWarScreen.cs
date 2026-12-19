@@ -8,7 +8,6 @@ namespace DreamGame
     [RequireComponent(typeof(UIDocument))]
     public sealed class ThirdWarScreen : MonoBehaviour
     {
-        [SerializeField] private StyleSheet theme = null;
         private ThirdWarCouncil council;
         private VisualElement root;
         private ThirdWarChoice? selected;
@@ -16,8 +15,6 @@ namespace DreamGame
         private void OnEnable()
         {
             root = GetComponent<UIDocument>().rootVisualElement;
-            if (theme != null && !root.styleSheets.Contains(theme))
-                root.styleSheets.Add(theme);
             if (council == null) StartMeeting(6, true);
             else Render();
         }
