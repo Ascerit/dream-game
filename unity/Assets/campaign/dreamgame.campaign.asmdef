@@ -1,0 +1,5 @@
+{
+  "name": "DreamGame.Campaign",
+  "rootNamespace": "DreamGame",
+  "references": ["Chronicle.World"]
+}

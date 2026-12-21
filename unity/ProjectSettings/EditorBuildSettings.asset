@@ -6,6 +6,9 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/campaign/region.unity
+    guid: 8bbe9b15d8f44ea43a71c088f1a2a132
+  - enabled: 1
     path: Assets/third-war/white-ford.unity
     guid: 59cad5231997c1945a8f1c9ea5b31b70
   m_configObjects:
