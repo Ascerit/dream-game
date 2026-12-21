@@ -8,7 +8,7 @@ using UnityEngine.UIElements;
 namespace DreamGame
 {
     [RequireComponent(typeof(UIDocument))]
-    public sealed class CampaignScreen : MonoBehaviour
+    public sealed partial class CampaignScreen : MonoBehaviour
     {
         private const float TravelSeconds = 1.1f;
         private const int EntriesPerPage = 12;
@@ -47,6 +47,7 @@ namespace DreamGame
         {
             travelTick?.Pause();
             travelTick = null;
+            CloseVillage();
         }
 
         private void RenderStart()
@@ -208,6 +209,8 @@ namespace DreamGame
             var leave = Action(LeaveSettlement, "leave-settlement", "К карте");
             actions.Add(leave);
             AddSaveButtons(actions);
+            if (atWhiteFord)
+                actions.Add(Action(OpenVillage, "walk-white-ford", "Прогуляться по поселению"));
             AddSaveNotice(page);
 
             var card = new VisualElement();
@@ -228,7 +231,7 @@ namespace DreamGame
             Button next = leave;
             if (campaign.CanAcceptDelivery)
             {
-                next = Action(() => AdvanceDelivery(campaign.AcceptDelivery()), "accept-delivery", "Взять письмо", primary: true);
+                next = Action(TakeLetter, "accept-delivery", "Взять письмо", primary: true);
                 card.Add(next);
             }
             else if (campaign.CanDeliverLetter)
@@ -242,6 +245,13 @@ namespace DreamGame
         private void AdvanceDelivery(bool changed)
         {
             if (changed) RenderSettlement();
+        }
+
+        private void TakeLetter()
+        {
+            if (!campaign.AcceptDelivery()) return;
+            if (visit != null) RenderElderDialogue();
+            else RenderSettlement();
         }
 
         private void AddSaveButtons(VisualElement actions)

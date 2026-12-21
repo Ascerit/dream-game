@@ -11,5 +11,8 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/third-war/white-ford.unity
     guid: 59cad5231997c1945a8f1c9ea5b31b70
+  - enabled: 1
+    path: Assets/campaign/white-ford/village.unity
+    guid: 841eed71b5bbf6a47b8e5643d58f8c54
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
