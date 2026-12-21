@@ -5,6 +5,7 @@ param(
     [int]$Seed = 42,
     [Parameter(ParameterSetName = 'Random', Mandatory)]
     [switch]$RandomSeed,
+    [switch]$Test,
     [switch]$Check,
     [string]$ToolsDirectory
 )
@@ -31,17 +32,23 @@ try {
         throw "The tools directory '$toolsRoot' does not contain dotnet/dotnet.exe."
     }
     $env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
-    $project = if ($Check) { 'tests/tests.csproj' } else { 'runner/runner.csproj' }
+    $runTests = $Test -or $Check
+    $project = if ($runTests) { 'tests/tests.csproj' } else { 'runner/runner.csproj' }
     dotnet build $project -c Release -m:1 --nologo
     if ($LASTEXITCODE -ne 0) { throw 'Build failed. Check that the .NET 10 SDK is available.' }
-    $runner = 'runner/bin/Release/net10.0/runner.dll'
-    if ($Check) {
+    if ($runTests) {
         dotnet test tests/tests.csproj -c Release --no-build -m:1 --nologo
         if ($LASTEXITCODE -ne 0) { throw 'Tests failed.' }
+    }
+
+    $runner = 'runner/bin/Release/net10.0/runner.dll'
+    if ($Check) {
         $env:DOTNET_TieredCompilation = '0'
         dotnet $runner bench
         if ($LASTEXITCODE -ne 0) { throw 'Campaign check failed.' }
     }
+    elseif ($Test) { return }
+
     dotnet $runner $Seed
     if ($LASTEXITCODE -ne 0) { throw 'Campaign generation failed.' }
 }

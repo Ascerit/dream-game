@@ -24,6 +24,6 @@ unity build run .\unity --build-path .\unity\builds\windows-checked\dream-game.e
 
 - `unity/Assets/third-war/` содержит игровой экран на UI Toolkit, стили и сцену для URP.
 - `world/package/` содержит правила совета. Проект Unity использует его как локальную зависимость `game.chronicle.world` с относительным путём.
-- `tests/thirdwarcounciltests.cs` проверяет правила весеннего заседания. Полную проверку ядра и симуляции можно запустить командой `./run.ps1 -Check`.
+- `tests/thirdwarcounciltests.cs` проверяет правила весеннего заседания, а `tests/thirdwarstorytests.cs` проверяет осеннее слушание. Обычная проверка правил запускается командой `./run.ps1 -Test`.
 
 [Правила весеннего совета](council.md) и [четыре проверочных сценария осени](autumn.md).
