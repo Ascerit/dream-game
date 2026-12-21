@@ -4,12 +4,15 @@ using System.Collections.Generic;
 namespace Chronicle
 {
     public enum SettlementId { WhiteFord, AlderCourt }
+    public enum DeliveryStage { Available, CarryingLetter, Completed }
 
     /// <summary>A playable journey through two settlements in the first border region.</summary>
     public sealed class RegionalCampaign
     {
         public const int DefaultSeed = 42;
         public const int RoadDays = 7;
+        public const int DeliveryRewardMarks = 3;
+        internal const int RealmCount = 30;
         private const int StartingYear = 50;
         private const int StartingDay = 362;
         private const int DaysPerYear = 365;
@@ -19,17 +22,73 @@ namespace Chronicle
         /// <summary>Creates a world and advances its history to the start of the regional campaign.</summary>
         /// <param name="seed">Positive seed used by the world simulation.</param>
         /// <exception cref="ArgumentOutOfRangeException">The seed is not positive.</exception>
-        public RegionalCampaign(int seed = DefaultSeed)
+        public RegionalCampaign(int seed = DefaultSeed) : this(CreateHistory(seed))
         {
-            simulation = Simulation.Create(seed: seed);
-            while (simulation.State.Year < StartingYear) simulation.Advance();
+        }
+
+        private RegionalCampaign(Simulation simulation)
+        {
+            this.simulation = simulation;
             Journal = simulation.State.Journal.AsReadOnly();
         }
 
+        private static Simulation CreateHistory(int seed)
+        {
+            var simulation = Simulation.Create(RealmCount, seed);
+            while (simulation.State.Year < StartingYear) simulation.Advance();
+            return simulation;
+        }
+
+        internal World World => simulation.State;
         public int Year => simulation.State.Year;
         public int Day { get; private set; } = StartingDay;
         public SettlementId Location { get; private set; } = SettlementId.WhiteFord;
+        public bool IsInsideSettlement { get; private set; }
+        public DeliveryStage Delivery { get; private set; }
+        public int DeliveryPayment => Delivery == DeliveryStage.Completed ? DeliveryRewardMarks : 0;
+        public bool CanAcceptDelivery => IsInsideSettlement && Location == SettlementId.WhiteFord &&
+            Delivery == DeliveryStage.Available;
+        public bool CanDeliverLetter => IsInsideSettlement && Location == SettlementId.AlderCourt &&
+            Delivery == DeliveryStage.CarryingLetter;
         public IReadOnlyList<Entry> Journal { get; }
+
+        /// <summary>Enters the settlement at the campaign's current location.</summary>
+        public void EnterSettlement() => IsInsideSettlement = true;
+
+        /// <summary>Returns to the map at the campaign's current location.</summary>
+        public void LeaveSettlement() => IsInsideSettlement = false;
+
+        /// <summary>Accepts the letter in White Ford. Returns false if the offer is unavailable.</summary>
+        public bool AcceptDelivery()
+        {
+            if (!CanAcceptDelivery) return false;
+            Delivery = DeliveryStage.CarryingLetter;
+            return true;
+        }
+
+        /// <summary>Hands in the letter at Alder Court. A repeated hand-in leaves the reward unchanged.</summary>
+        public bool DeliverLetter()
+        {
+            if (!CanDeliverLetter) return false;
+            Delivery = DeliveryStage.Completed;
+            return true;
+        }
+
+        internal static RegionalCampaign Restore(World world, int day, SettlementId location, bool inside, DeliveryStage delivery)
+        {
+            if (world.Year < StartingYear || day is < 1 or > DaysPerYear ||
+                location is not (SettlementId.WhiteFord or SettlementId.AlderCourt) ||
+                delivery is not (DeliveryStage.Available or DeliveryStage.CarryingLetter or DeliveryStage.Completed))
+                throw new InvalidOperationException("Invalid regional campaign state.");
+
+            return new RegionalCampaign(new Simulation(world))
+            {
+                Day = day,
+                Location = location,
+                IsInsideSettlement = inside,
+                Delivery = delivery
+            };
+        }
 
         /// <summary>Returns the current ruling house of the province containing the settlement.</summary>
         /// <exception cref="ArgumentOutOfRangeException">The settlement is outside the region.</exception>
@@ -49,7 +108,7 @@ namespace Chronicle
         /// <summary>Checks the connection and whether the simulation calendar can accommodate the journey.</summary>
         public bool CanTravelTo(SettlementId destination)
         {
-            return (destination is SettlementId.WhiteFord or SettlementId.AlderCourt) &&
+            return !IsInsideSettlement && (destination is SettlementId.WhiteFord or SettlementId.AlderCourt) &&
                 destination != Location && (Day + RoadDays <= DaysPerYear || Year < Simulation.MaxYears);
         }
 

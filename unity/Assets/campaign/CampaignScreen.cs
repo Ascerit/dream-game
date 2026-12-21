@@ -1,4 +1,6 @@
 using System;
+using System.IO;
+using System.Runtime.Serialization;
 using Chronicle;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -13,16 +15,22 @@ namespace DreamGame
 
         private VisualElement root;
         private RegionalCampaign campaign;
+        private CampaignSaveStore saves;
         private RegionMap map;
         private SettlementId selected;
         private Button travelButton;
+        private Button enterButton;
         private Button journalButton;
+        private Button saveButton;
+        private Button loadButton;
         private Label calendar;
         private Label location;
         private Label detailsTitle;
         private Label details;
         private Label notice;
+        private Label saveNotice;
         private string arrival = "";
+        private string saveMessage = "";
         private IVisualElementScheduledItem travelTick;
         private int journalPage;
 
@@ -30,8 +38,9 @@ namespace DreamGame
         {
             root = GetComponent<UIDocument>().rootVisualElement;
             root.AddToClassList("campaign-root");
+            saves ??= new CampaignSaveStore(Path.Combine(Application.persistentDataPath, "campaign-slot.json"));
             if (campaign == null) RenderStart();
-            else RenderMap();
+            else RenderLocation();
         }
 
         private void OnDisable()
@@ -46,16 +55,29 @@ namespace DreamGame
             page.AddToClassList("campaign-start");
             page.Add(Text("Белый Брод", "campaign-title"));
             page.Add(Text("Пограничная кампания", "campaign-subtitle"));
+            var actions = ActionRow(page);
             var start = Action(StartCampaign, "new-game", "Новая игра", primary: true);
-            page.Add(start);
-            Focus(start);
+            actions.Add(start);
+            var resume = Action(LoadCampaign, "continue-game", "Продолжить");
+            resume.SetEnabled(saves.HasSave);
+            actions.Add(resume);
+            AddSaveNotice(page);
+            Focus(resume.enabledSelf ? resume : start);
         }
 
         private void StartCampaign()
         {
             campaign = new RegionalCampaign();
             selected = campaign.Location;
+            arrival = "";
+            saveMessage = "";
             RenderMap();
+        }
+
+        private void RenderLocation()
+        {
+            if (campaign.IsInsideSettlement) RenderSettlement();
+            else RenderMap();
         }
 
         private void RenderMap()
@@ -68,9 +90,12 @@ namespace DreamGame
             calendar = Text("", "campaign-subtitle", "campaign-date");
             heading.Add(calendar);
             header.Add(heading);
+            var actions = ActionRow(header);
             journalButton = Action(OpenJournal, "open-journal", "Летопись");
-            header.Add(journalButton);
+            actions.Add(journalButton);
+            AddSaveButtons(actions);
             page.Add(header);
+            AddSaveNotice(page);
 
             var layout = new VisualElement();
             layout.AddToClassList("campaign-layout");
@@ -88,8 +113,12 @@ namespace DreamGame
             sidebar.Add(detailsTitle);
             details = Text("", "campaign-prose");
             sidebar.Add(details);
+            if (campaign.Delivery == DeliveryStage.CarryingLetter)
+                sidebar.Add(Text("Поручение · доставить письмо в Ольховый Двор", "campaign-notice"));
             travelButton = Action(BeginTravel, "travel", "В путь", primary: true);
             sidebar.Add(travelButton);
+            enterButton = Action(EnterSettlement, "enter-settlement", "Войти в поселение", primary: true);
+            sidebar.Add(enterButton);
             notice = Text("", "campaign-notice", "travel-notice");
             sidebar.Add(notice);
 
@@ -110,12 +139,18 @@ namespace DreamGame
             calendar.text = $"Год {campaign.Year} · день {campaign.Day}";
             journalButton.text = $"Летопись · {campaign.Journal.Count}";
             journalButton.SetEnabled(!travelling);
+            saveButton.SetEnabled(!travelling);
+            loadButton.SetEnabled(!travelling && saves.HasSave);
             location.text = travelling ? "В дороге" : $"Вы здесь · {RegionMap.NameOf(campaign.Location)}";
             detailsTitle.text = RegionMap.NameOf(selected);
             string lord = CampaignChronicle.House(campaign.OwnerOf(selected));
             details.text = selected == campaign.Location ? $"Владелец · {lord}" :
                 $"Владелец · {lord}\nПуть займёт {RegionalCampaign.RoadDays} дней";
+            bool atSelectedPlace = selected == campaign.Location;
+            travelButton.style.display = atSelectedPlace && !travelling ? DisplayStyle.None : DisplayStyle.Flex;
             travelButton.SetEnabled(!travelling && campaign.CanTravelTo(selected));
+            enterButton.style.display = atSelectedPlace && !travelling ? DisplayStyle.Flex : DisplayStyle.None;
+            enterButton.SetEnabled(atSelectedPlace && !travelling);
             notice.text = travelling ? $"В пути к поселению «{RegionMap.NameOf(selected)}»…" : arrival;
             map.Show(campaign.Location, selected, travelling);
         }
@@ -148,6 +183,130 @@ namespace DreamGame
         }
 
         private static float RoadPosition(SettlementId id) => id == SettlementId.WhiteFord ? 0f : 1f;
+
+        private void EnterSettlement()
+        {
+            if (travelTick != null || selected != campaign.Location) return;
+            campaign.EnterSettlement();
+            RenderSettlement();
+        }
+
+        private void LeaveSettlement()
+        {
+            campaign.LeaveSettlement();
+            RenderMap();
+        }
+
+        private void RenderSettlement()
+        {
+            bool atWhiteFord = campaign.Location == SettlementId.WhiteFord;
+            var page = Page();
+            page.Add(Text(RegionMap.NameOf(campaign.Location), "campaign-title", "settlement-title"));
+            page.Add(Text($"Год {campaign.Year} · день {campaign.Day}", "campaign-subtitle", "campaign-date"));
+            page.Add(Text($"Владелец · {CampaignChronicle.House(campaign.OwnerOf(campaign.Location))}", "campaign-prose"));
+            var actions = ActionRow(page);
+            var leave = Action(LeaveSettlement, "leave-settlement", "К карте");
+            actions.Add(leave);
+            AddSaveButtons(actions);
+            AddSaveNotice(page);
+
+            var card = new VisualElement();
+            card.AddToClassList("campaign-task");
+            page.Add(card);
+            card.Add(Text("Письмо через переправу", "campaign-heading"));
+            card.Add(Text(atWhiteFord ? "Староста Белого Брода" : "Управляющий Ольхового Двора", "campaign-subtitle"));
+            string task = campaign.Delivery switch
+            {
+                DeliveryStage.CarryingLetter when atWhiteFord => "Письмо у тебя. Отвези его управляющему Ольхового Двора.",
+                DeliveryStage.CarryingLetter => "Управляющий ждёт письмо из Белого Брода. Передай ему запечатанный свёрток.",
+                DeliveryStage.Completed => $"Письмо доставлено. Награда получена · {campaign.DeliveryPayment} марки.",
+                _ when atWhiteFord => $"Староста просит доставить запечатанное письмо в Ольховый Двор. Награда · {RegionalCampaign.DeliveryRewardMarks} марки.",
+                _ => "Управляющий ждёт письмо из Белого Брода. Его можно забрать у старосты."
+            };
+            card.Add(Text(task, "campaign-prose", "delivery-stage"));
+
+            Button next = leave;
+            if (campaign.CanAcceptDelivery)
+            {
+                next = Action(() => AdvanceDelivery(campaign.AcceptDelivery()), "accept-delivery", "Взять письмо", primary: true);
+                card.Add(next);
+            }
+            else if (campaign.CanDeliverLetter)
+            {
+                next = Action(() => AdvanceDelivery(campaign.DeliverLetter()), "deliver-letter", "Передать письмо", primary: true);
+                card.Add(next);
+            }
+            Focus(next);
+        }
+
+        private void AdvanceDelivery(bool changed)
+        {
+            if (changed) RenderSettlement();
+        }
+
+        private void AddSaveButtons(VisualElement actions)
+        {
+            saveButton = Action(SaveCampaign, "save-campaign", "Сохранить");
+            loadButton = Action(LoadCampaign, "load-campaign", "Загрузить");
+            loadButton.SetEnabled(saves.HasSave);
+            actions.Add(saveButton);
+            actions.Add(loadButton);
+        }
+
+        private void AddSaveNotice(VisualElement page)
+        {
+            saveNotice = Text("", "campaign-notice", "save-notice");
+            page.Add(saveNotice);
+            SetSaveMessage(saveMessage);
+        }
+
+        private void SetSaveMessage(string message)
+        {
+            saveMessage = message;
+            saveNotice.text = message;
+            saveNotice.style.display = message.Length == 0 ? DisplayStyle.None : DisplayStyle.Flex;
+        }
+
+        private void SaveCampaign()
+        {
+            if (travelTick != null) return;
+            try
+            {
+                saves.Save(campaign);
+                loadButton.SetEnabled(true);
+                SetSaveMessage("Кампания сохранена.");
+            }
+            catch (CampaignSaveVersionException)
+            {
+                SetSaveMessage("В слоте сохранение другой версии игры.");
+            }
+            catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or SerializationException)
+            {
+                SetSaveMessage("Сохранить кампанию не удалось. Проверь доступ к папке сохранений.");
+            }
+        }
+
+        private void LoadCampaign()
+        {
+            if (travelTick != null) return;
+            try
+            {
+                var loaded = saves.Load(out bool usedBackup);
+                campaign = loaded;
+                selected = campaign.Location;
+                arrival = "";
+                saveMessage = usedBackup ? "Загружена резервная копия кампании." : "Кампания загружена.";
+                RenderLocation();
+            }
+            catch (CampaignSaveVersionException)
+            {
+                SetSaveMessage("Для этого сохранения нужна другая версия игры.");
+            }
+            catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+            {
+                SetSaveMessage("Загрузить кампанию не удалось. Файл повреждён или недоступен.");
+            }
+        }
 
         private void OpenJournal()
         {
@@ -212,6 +371,14 @@ namespace DreamGame
             var label = new Label(text) { name = name };
             label.AddToClassList(style);
             return label;
+        }
+
+        private static VisualElement ActionRow(VisualElement parent)
+        {
+            var actions = new VisualElement();
+            actions.AddToClassList("campaign-actions");
+            parent.Add(actions);
+            return actions;
         }
 
         private static Button Action(Action clicked, string name, string text, bool primary = false)

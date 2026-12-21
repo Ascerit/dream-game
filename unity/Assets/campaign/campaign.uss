@@ -73,6 +73,16 @@
 .campaign-action:active, .campaign-site:active { border-color: var(--focus); }
 .campaign-action:disabled, .campaign-site:disabled { opacity: 0.60; }
 .campaign-actions { flex-direction: row; flex-wrap: wrap; margin-top: 12px; }
+.campaign-header .campaign-actions { margin-top: 0; }
+.campaign-task {
+    max-width: 760px;
+    background-color: var(--panel);
+    border-color: var(--rule);
+    border-width: 1px;
+    border-radius: 6px;
+    margin-top: 10px;
+    padding: 18px;
+}
 .campaign-entry {
     flex-direction: row;
     align-items: flex-start;
