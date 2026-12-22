@@ -1,3 +1,4 @@
+#nullable enable
 using System;
 using System.Collections.Generic;
 
@@ -27,8 +28,12 @@ namespace Chronicle
         }
 
         /// <summary>Starts the same seeded world with the chosen adult background.</summary>
-        public RegionalCampaign(CampaignHero hero, int seed = DefaultSeed)
-            : this(CreateHistory(seed), new CampaignHero(hero.Name, hero.Sex, hero.AgeAtStart, hero.Family, hero.Training))
+        /// <param name="hero">Identity and background. No earned experience is copied.</param>
+        /// <param name="seed">Positive world seed.</param>
+        /// <param name="allocation">Optional complete manual allocation instead of the background preset.</param>
+        /// <exception cref="InvalidOperationException">The manual budget is incomplete.</exception>
+        public RegionalCampaign(CampaignHero hero, int seed = DefaultSeed, StartingAttributes? allocation = null)
+            : this(CreateHistory(seed), hero.NewLife(allocation))
         {
         }
 
@@ -88,7 +93,7 @@ namespace Chronicle
         internal static RegionalCampaign Restore(World world, int day, SettlementId location, bool inside,
             DeliveryStage delivery, CampaignHero hero)
         {
-            if (!hero.IsValid() || world.Year < StartingYear || (world.Year == StartingYear && day < StartingDay) ||
+            if (!hero.IsValid(delivery == DeliveryStage.Completed) || world.Year < StartingYear || (world.Year == StartingYear && day < StartingDay) ||
                 day is < 1 or > DaysPerYear ||
                 location is not (SettlementId.WhiteFord or SettlementId.AlderCourt) ||
                 delivery is not (DeliveryStage.Available or DeliveryStage.CarryingLetter or DeliveryStage.Completed))
@@ -125,13 +130,33 @@ namespace Chronicle
                 destination != Location && (Day + RoadDays <= DaysPerYear || Year < Simulation.MaxYears);
         }
 
+        /// <summary>Practice requires a full day in town and an unfinished skill.</summary>
+        public bool CanTrain(HeroSkill skill) => IsInsideSettlement && (Day < DaysPerYear || Year < Simulation.MaxYears)
+            && skill is >= HeroSkill.Athletics and <= HeroSkill.Logistics && Hero.Rank(skill) < CampaignHero.MaxSkill;
+
+        /// <summary>Advances the calendar and grants one session. Invalid attempts cost nothing.</summary>
+        public bool Train(HeroSkill skill)
+        {
+            if (!CanTrain(skill)) return false;
+            AdvanceDays(1);
+            Hero.Practice(skill);
+            return true;
+        }
+
         /// <summary>Completes the journey and advances the world if the road crosses New Year.</summary>
         /// <exception cref="InvalidOperationException">The destination is unreachable from the current state.</exception>
         public void TravelTo(SettlementId destination)
         {
             if (!CanTravelTo(destination)) throw new InvalidOperationException("The destination is unreachable.");
 
-            var arrivalDay = Day + RoadDays;
+            AdvanceDays(RoadDays);
+            Location = destination;
+            Hero.Practice(HeroSkill.Athletics);
+        }
+
+        private void AdvanceDays(int days)
+        {
+            var arrivalDay = Day + days;
             if (arrivalDay > DaysPerYear)
             {
                 // The existing simulation resolves politics and succession at annual boundaries.
@@ -139,7 +164,6 @@ namespace Chronicle
                 arrivalDay -= DaysPerYear;
             }
             Day = arrivalDay;
-            Location = destination;
         }
     }
 }

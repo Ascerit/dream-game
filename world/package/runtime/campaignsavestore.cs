@@ -18,7 +18,7 @@ namespace Chronicle
     /// <summary>One local manual slot with an atomic replacement and the previous valid save as a backup.</summary>
     public sealed class CampaignSaveStore
     {
-        private const int Version = 2;
+        private const int Version = 3;
         private const int MaxBytes = 4_000_000;
         private readonly string path;
         private string BackupPath => path + ".bak";
@@ -133,6 +133,8 @@ namespace Chronicle
                     data.Hero = new CampaignHero();
                     if (data.Delivery == DeliveryStage.Completed) data.Hero.PracticeDelivery();
                 }
+                else if (data.Version == 2)
+                    data.Hero = data.Hero?.UpgradeVersionTwo(data.Delivery == DeliveryStage.Completed);
                 return RegionalCampaign.Restore(world, data.Day, data.Location, data.Inside, data.Delivery,
                     data.Hero ?? throw new InvalidDataException("Missing campaign hero."));
             }

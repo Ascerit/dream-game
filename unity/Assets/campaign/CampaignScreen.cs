@@ -67,9 +67,9 @@ namespace DreamGame
             Focus(resume.enabledSelf ? resume : start);
         }
 
-        private void StartCampaign(CampaignHero hero)
+        private void StartCampaign(CampaignHero hero, StartingAttributes allocation)
         {
-            campaign = new RegionalCampaign(hero);
+            campaign = new RegionalCampaign(hero, allocation: allocation);
             selected = campaign.Location;
             arrival = "";
             saveMessage = "";
@@ -144,6 +144,7 @@ namespace DreamGame
             journalButton.text = $"Летопись · {campaign.Journal.Count}";
             journalButton.SetEnabled(!travelling);
             heroButton.SetEnabled(!travelling);
+            heroButton.text = HeroButtonText();
             saveButton.SetEnabled(!travelling);
             loadButton.SetEnabled(!travelling && saves.HasSave);
             location.text = travelling ? "В дороге" : $"Вы здесь · {RegionMap.NameOf(campaign.Location)}";
@@ -177,9 +178,14 @@ namespace DreamGame
                 travelTick.Pause();
                 travelTick = null;
                 int before = campaign.Journal.Count;
+                int previousExperience = campaign.Hero.Experience;
+                int previousLevel = campaign.Hero.Level;
                 campaign.TravelTo(destination);
                 int newRecords = campaign.Journal.Count - before;
                 arrival = $"Прибытие · {RegionMap.NameOf(destination)}.";
+                int gain = campaign.Hero.Experience - previousExperience;
+                if (gain > 0) arrival += $" Атлетика +{gain} опыта.";
+                if (previousLevel != campaign.Hero.Level) arrival += $" Новый уровень · {campaign.Hero.Level}.";
                 if (newRecords > 0) arrival += $" Новых записей в летописи: {newRecords}.";
                 UpdateMap();
                 Focus(map.ButtonFor(destination));
@@ -212,7 +218,7 @@ namespace DreamGame
             var actions = ActionRow(page);
             var leave = Action(LeaveSettlement, "leave-settlement", "К карте");
             actions.Add(leave);
-            actions.Add(Action(RenderHero, "open-hero", "Персонаж"));
+            actions.Add(Action(RenderHero, "open-hero", HeroButtonText()));
             AddSaveButtons(actions);
             if (atWhiteFord)
                 actions.Add(Action(OpenVillage, "walk-white-ford", "Прогуляться по поселению"));
@@ -227,11 +233,13 @@ namespace DreamGame
             {
                 DeliveryStage.CarryingLetter when atWhiteFord => "Письмо у тебя. Отвези его управляющему Ольхового Двора.",
                 DeliveryStage.CarryingLetter => "Управляющий ждёт письмо из Белого Брода. Передай ему запечатанный свёрток.",
-                DeliveryStage.Completed => $"Письмо доставлено. Награда получена · {campaign.DeliveryPayment} марки. Логистика +1.",
+                DeliveryStage.Completed => DeliverySummary(),
                 _ when atWhiteFord => $"Староста просит доставить запечатанное письмо в Ольховый Двор. Награда · {RegionalCampaign.DeliveryRewardMarks} марки.",
                 _ => "Управляющий ждёт письмо из Белого Брода. Его можно забрать у старосты."
             };
             card.Add(Text(task, "campaign-prose", "delivery-stage"));
+            if (campaign.Delivery == DeliveryStage.Completed)
+                card.Add(Text($"Уровень {campaign.Hero.Level} · свободный фокус {campaign.Hero.FreeFocus}. Развитие и тренировки доступны в разделе «Персонаж».", "campaign-subtitle"));
 
             Button next = leave;
             if (campaign.CanAcceptDelivery)

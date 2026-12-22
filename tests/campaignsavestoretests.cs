@@ -8,6 +8,72 @@ namespace Tests;
 public sealed class CampaignSaveStoreTests
 {
     [TestMethod]
+    public void ManualAttributesFocusAndPartialPracticeRoundTripAndInvalidSpendingIsRefused()
+    {
+        var (directory, path) = CreateSlot();
+        try
+        {
+            var store = new CampaignSaveStore(path);
+            var draft = new StartingAttributes(FamilyOrigin.Smiths, Apprenticeship.Caravan);
+            draft.Change(HeroAttribute.Strength, -1);
+            draft.Change(HeroAttribute.Endurance, 1);
+            var game = new RegionalCampaign(new CampaignHero(), allocation: draft);
+            game.EnterSettlement();
+            while (game.Hero.Level < 4) Assert.IsTrue(game.Train(HeroSkill.Smithing));
+            Assert.IsTrue(game.Hero.InvestFocus(HeroSkill.Smithing));
+            Assert.IsTrue(game.Hero.Raise(HeroAttribute.Intelligence));
+            game.Train(HeroSkill.Smithing);
+            store.Save(game);
+            string original = File.ReadAllText(path);
+            var loaded = store.Load(out _);
+            Assert.AreEqual(10, loaded.Hero.Strength);
+            Assert.AreEqual(10, loaded.Hero.Intelligence);
+            Assert.AreEqual(0, loaded.Hero.FreeAttributes);
+            Assert.AreEqual(2, loaded.Hero.FreeFocus);
+            Assert.AreEqual(120, loaded.Hero.LearningPercent(HeroSkill.Smithing));
+            Assert.AreEqual(game.Hero.Experience, loaded.Hero.Experience);
+            game.Train(HeroSkill.Smithing);
+            loaded.Train(HeroSkill.Smithing);
+            Assert.AreEqual(game.Hero.Smithing, loaded.Hero.Smithing);
+            Assert.AreEqual(game.Hero.RankProgress(HeroSkill.Smithing), loaded.Hero.RankProgress(HeroSkill.Smithing));
+            foreach (var (key, value) in new[] { ("attributes", 11), ("focus", 4), ("practice", -1), ("practice", int.MaxValue) })
+            {
+                var invalid = JsonNode.Parse(original)!;
+                invalid["hero"]![key]![0] = value;
+                File.WriteAllText(path, invalid.ToJsonString());
+                Assert.ThrowsExactly<InvalidDataException>(() => store.Load(out _));
+            }
+        }
+        finally { DeleteSlot(directory, path); }
+    }
+
+    [TestMethod]
+    public void VersionTwoKeepsTheOldHeroAndCreditsOnlyTheCompletedLetter()
+    {
+        var (directory, path) = CreateSlot();
+        try
+        {
+            var store = new CampaignSaveStore(path);
+            store.Save(new RegionalCampaign());
+            var old = JsonNode.Parse(File.ReadAllText(path))!;
+            old["version"] = 2;
+            old["hero"] = JsonNode.Parse("""{"ageAtStart":25,"family":2,"logistics":16,"name":"Агата","sex":1,"training":0}""");
+            old["delivery"] = (int)DeliveryStage.Completed;
+            File.WriteAllText(path, old.ToJsonString());
+            var loaded = store.Load(out _);
+            Assert.AreEqual("Агата", loaded.Hero.Name);
+            Assert.AreEqual(16, loaded.Hero.Logistics);
+            Assert.AreEqual(10, loaded.Hero.Trading);
+            Assert.AreEqual(200, loaded.Hero.Experience);
+            Assert.AreEqual(1, loaded.Hero.FreeFocus);
+            Assert.IsFalse(loaded.DeliverLetter());
+            store.Save(loaded);
+            Assert.AreEqual(200, store.Load(out _).Hero.Experience);
+        }
+        finally { DeleteSlot(directory, path); }
+    }
+
+    [TestMethod]
     public void DeliverySurvivesLoadingAndTheRestoredWorldAdvancesIdentically()
     {
         var (directory, path) = CreateSlot();
@@ -82,10 +148,10 @@ public sealed class CampaignSaveStoreTests
             File.WriteAllText(path, "{\"version\":1,");
             Assert.AreEqual(362, store.Load(out _).Day);
 
-            File.WriteAllText(path, "{\"version\":3}");
+            File.WriteAllText(path, "{\"version\":4}");
             Assert.ThrowsExactly<CampaignSaveVersionException>(() => store.Load(out _));
             Assert.ThrowsExactly<CampaignSaveVersionException>(() => store.Save(campaign));
-            Assert.AreEqual("{\"version\":3}", File.ReadAllText(path));
+            Assert.AreEqual("{\"version\":4}", File.ReadAllText(path));
         }
         finally { DeleteSlot(directory, path); }
     }
@@ -132,7 +198,7 @@ public sealed class CampaignSaveStoreTests
             Assert.AreEqual(3, migrated.DeliveryPayment);
             store.Save(migrated);
             var updated = JsonNode.Parse(File.ReadAllText(path))!;
-            Assert.AreEqual(2, updated["version"]!.GetValue<int>());
+            Assert.AreEqual(3, updated["version"]!.GetValue<int>());
             Assert.IsTrue(JsonNode.DeepEquals(saved["world"], updated["world"]));
             Assert.AreEqual(16, store.Load(out _).Hero.Logistics);
         }

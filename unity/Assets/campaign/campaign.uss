@@ -102,7 +102,31 @@
 .hero-section { font-size: 22px; -unity-font-style: bold; margin: 14px 0 6px; }
 .hero-value { color: var(--gold); -unity-font-style: bold; }
 .hero-column { flex-grow: 1; flex-basis: 164px; margin-right: 12px; }
-.hero-stat { flex-direction: row; justify-content: space-between; border-bottom-width: 1px; border-color: var(--rule); }
+.hero-stat { flex-direction: row; align-items: center; justify-content: space-between; border-bottom-width: 1px; border-color: var(--rule); }
+.hero-stat-name { font-size: 17px; flex-grow: 1; flex-shrink: 1; margin: 4px 4px 4px 0; }
+.hero-number { min-width: 34px; color: var(--gold); -unity-font-style: bold; font-size: 18px; -unity-text-align: middle-center; }
+.hero-summary { margin: 0 12px 8px 0; padding: 10px 18px; background-color: var(--panel); border-radius: 6px; }
+.hero-summary .hero-stat { border-bottom-width: 0; }
+.hero-summary .hero-stat-name { font-size: 20px; -unity-font-style: bold; }
+.hero-meter { height: 6px; margin: 4px 0 7px; background-color: var(--ground); }
+.hero-fill { height: 100%; background-color: var(--gold); }
+.hero-panel .hero-step {
+    min-width: 35px; min-height: 34px; margin: 2px 0; padding: 1px 5px;
+    font-size: 19px; -unity-font-style: bold;
+}
+.hero-actions { flex-direction: row; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+.hero-actions .campaign-action { margin: 1px 0 1px 9px; }
+.hero-actions .hero-label { flex-grow: 1; color: var(--muted); }
+.hero-panel #manual-stats, .hero-panel #reset-stats { margin: 12px 0 0; }
+.hero-progress { padding: 14px 0 6px; }
+.hero-progress .campaign-header { margin-bottom: 0; }
+.hero-progress .hero-panel { padding: 10px 18px; }
+.hero-progress .hero-section { margin: 4px 0 6px; }
+.hero-progress .hero-story { margin-top: 6px; }
+.hero-progress .campaign-prose { margin-bottom: 4px; }
+.hero-progress .hero-actions { margin-bottom: 5px; }
+.hero-progress .hero-step { min-height: 31px; }
+.hero-pair { color: var(--muted); font-size: 15px; flex-grow: 1; flex-shrink: 1; margin: 0 6px; }
 .hero-story { color: var(--muted); font-size: 16px; margin-top: 16px; }
 .campaign-task {
     max-width: 760px;
