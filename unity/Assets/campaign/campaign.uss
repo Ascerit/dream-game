@@ -128,6 +128,26 @@
 .hero-progress .hero-step { min-height: 31px; }
 .hero-pair { color: var(--muted); font-size: 15px; flex-grow: 1; flex-shrink: 1; margin: 0 6px; }
 .hero-story { color: var(--muted); font-size: 16px; margin-top: 16px; }
+.inventory-page { padding: 20px 0 8px; }
+.inventory-page .campaign-header { margin-bottom: 0; }
+.inventory-page .hero-panel { flex-basis: 300px; padding: 16px; }
+.inventory-page #item-list { flex-basis: 330px; }
+.inventory-page #item-details { flex-basis: 365px; }
+.inventory-money { color: var(--gold); font-size: 24px; -unity-font-style: bold; margin-bottom: 10px; }
+.inventory-page .campaign-action { margin-bottom: 6px; min-height: 40px; }
+.inventory-page #equipment .campaign-action, .inventory-page #item-list > .campaign-action {
+    width: 100%; -unity-text-align: middle-left;
+}
+.inventory-page #item-list .campaign-actions { margin-top: 0; margin-bottom: 6px; }
+.inventory-page .inventory-selected { background-color: #494a31; border-color: var(--gold); }
+.inventory-page .slot-title { font-size: 16px; color: var(--gold); margin: 4px 0; }
+.inventory-note { font-size: 16px; color: var(--muted); margin: 6px 0; }
+.inventory-page .item-icon {
+    width: 100%; height: 134px; margin-bottom: 14px; border-width: 1px;
+    border-radius: 6px; border-color: var(--rule); background-color: #202b25;
+}
+.inventory-page #item-details .campaign-action { margin: 10px 0 0; }
+.inventory-page #item-result { margin-top: 12px; }
 .campaign-task {
     max-width: 760px;
     background-color: var(--panel);

@@ -81,6 +81,10 @@ namespace Chronicle
         [DataMember(Name = "practice")] private int[] practice;
         [DataMember(Name = "focus")] private int[] focus = new int[4];
         [DataMember(Name = "questXp")] private int questExperience;
+        [DataMember(Name = "inventory")] public Inventory Inventory { get; private set; }
+
+        /// <summary>Total load limit including the currently worn pack. Recomputed after attribute changes.</summary>
+        public int CapacityGrams => 500 * (Strength + Endurance) + Inventory.CapacityBonus;
 
         public int Strength => Attribute(HeroAttribute.Strength);
         public int Agility => Attribute(HeroAttribute.Agility);
@@ -108,6 +112,7 @@ namespace Chronicle
             if (!ValidIdentity()) throw new ArgumentException("Invalid hero name, age or background.");
             attributes = new StartingAttributes(family, training).Snapshot();
             practice = InitialPractice();
+            Inventory = new Inventory(family);
         }
 
         private int[] InitialPractice()
@@ -157,8 +162,11 @@ namespace Chronicle
             return hero;
         }
 
-        internal bool IsValid(bool completed)
+        internal void UpgradeInventory(DeliveryStage stage) => Inventory = new Inventory(Family, stage);
+
+        internal bool IsValid(DeliveryStage stage)
         {
+            bool completed = stage == DeliveryStage.Completed;
             if (!ValidIdentity() || LegacyLogistics != null || attributes?.Length != 8 || practice?.Length != 4 ||
                 focus?.Length != 4 || attributes.Any(a => a < StartingAttributes.Minimum || a > MaxAttribute) ||
                 focus.Any(f => f < 0 || f > MaxFocus) || questExperience != (completed ? DeliveryExperience : 0))
@@ -169,7 +177,7 @@ namespace Chronicle
                 if (practice[i] < minimum[i] || practice[i] > MaxPractice) return false;
 
             // An earned point cannot be used to fake a larger initial allocation.
-            return FreeFocus >= 0 && FreeAttributes >= 0 &&
+            return Inventory != null && Inventory.IsValid(this, stage) && FreeFocus >= 0 && FreeAttributes >= 0 &&
                 attributes.Sum(a => Math.Min(a, StartingAttributes.Maximum)) >= StartingAttributes.Budget;
         }
 
@@ -223,15 +231,19 @@ namespace Chronicle
         };
 
         /// <summary>Exact gain for the next practice, with diminishing returns and no rounding of focus bonuses.</summary>
-        public int PracticeGain(HeroSkill skill)
+        public int PracticeGain(HeroSkill skill) => PracticeGain(skill, 0);
+
+        internal int PracticeGain(HeroSkill skill, int materialBonus)
         {
             var (first, second) = Aptitudes(skill);
             int aptitude = Attribute(first) + Attribute(second);
             int units = Math.Max(2, aptitude - 8 - Rank(skill) / 10);
-            return Math.Min(MaxPractice - practice[(int)skill], units * 5 * LearningPercent(skill) / 100);
+            int baseGain = units * 5 + Inventory.Bonus(skill) + materialBonus;
+            return Math.Min(MaxPractice - practice[(int)skill], baseGain * LearningPercent(skill) / 100);
         }
 
-        internal void Practice(HeroSkill skill) => practice[(int)skill] += PracticeGain(skill);
+        internal void Practice(HeroSkill skill, int materialBonus = 0) =>
+            practice[(int)skill] += PracticeGain(skill, materialBonus);
 
         internal void PracticeDelivery()
         {

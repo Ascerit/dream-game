@@ -22,6 +22,7 @@ namespace DreamGame
         private Button enterButton;
         private Button journalButton;
         private Button heroButton;
+        private Button inventoryButton;
         private Button saveButton;
         private Button loadButton;
         private Label calendar;
@@ -95,6 +96,8 @@ namespace DreamGame
             var actions = ActionRow(header);
             heroButton = Action(RenderHero, "open-hero", "Персонаж");
             actions.Add(heroButton);
+            inventoryButton = InventoryButton();
+            actions.Add(inventoryButton);
             journalButton = Action(OpenJournal, "open-journal", "Летопись");
             actions.Add(journalButton);
             AddSaveButtons(actions);
@@ -144,6 +147,7 @@ namespace DreamGame
             journalButton.text = $"Летопись · {campaign.Journal.Count}";
             journalButton.SetEnabled(!travelling);
             heroButton.SetEnabled(!travelling);
+            inventoryButton.SetEnabled(!travelling);
             heroButton.text = HeroButtonText();
             saveButton.SetEnabled(!travelling);
             loadButton.SetEnabled(!travelling && saves.HasSave);
@@ -219,6 +223,7 @@ namespace DreamGame
             var leave = Action(LeaveSettlement, "leave-settlement", "К карте");
             actions.Add(leave);
             actions.Add(Action(RenderHero, "open-hero", HeroButtonText()));
+            actions.Add(InventoryButton());
             AddSaveButtons(actions);
             if (atWhiteFord)
                 actions.Add(Action(OpenVillage, "walk-white-ford", "Прогуляться по поселению"));

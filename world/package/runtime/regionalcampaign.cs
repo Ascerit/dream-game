@@ -62,9 +62,9 @@ namespace Chronicle
         public DeliveryStage Delivery { get; private set; }
         public int DeliveryPayment => Delivery == DeliveryStage.Completed ? DeliveryRewardMarks : 0;
         public bool CanAcceptDelivery => IsInsideSettlement && Location == SettlementId.WhiteFord &&
-            Delivery == DeliveryStage.Available;
+            Delivery == DeliveryStage.Available && Hero.Inventory.Count(ItemId.Letter) == 0;
         public bool CanDeliverLetter => IsInsideSettlement && Location == SettlementId.AlderCourt &&
-            Delivery == DeliveryStage.CarryingLetter;
+            Delivery == DeliveryStage.CarryingLetter && Hero.Inventory.Count(ItemId.Letter) == 1;
         public IReadOnlyList<Entry> Journal { get; }
 
         /// <summary>Enters the settlement at the campaign's current location.</summary>
@@ -77,6 +77,7 @@ namespace Chronicle
         public bool AcceptDelivery()
         {
             if (!CanAcceptDelivery) return false;
+            Hero.Inventory.TakeLetter();
             Delivery = DeliveryStage.CarryingLetter;
             return true;
         }
@@ -85,6 +86,7 @@ namespace Chronicle
         public bool DeliverLetter()
         {
             if (!CanDeliverLetter) return false;
+            Hero.Inventory.HandInLetter();
             Delivery = DeliveryStage.Completed;
             Hero.PracticeDelivery();
             return true;
@@ -93,7 +95,7 @@ namespace Chronicle
         internal static RegionalCampaign Restore(World world, int day, SettlementId location, bool inside,
             DeliveryStage delivery, CampaignHero hero)
         {
-            if (!hero.IsValid(delivery == DeliveryStage.Completed) || world.Year < StartingYear || (world.Year == StartingYear && day < StartingDay) ||
+            if (!hero.IsValid(delivery) || world.Year < StartingYear || (world.Year == StartingYear && day < StartingDay) ||
                 day is < 1 or > DaysPerYear ||
                 location is not (SettlementId.WhiteFord or SettlementId.AlderCourt) ||
                 delivery is not (DeliveryStage.Available or DeliveryStage.CarryingLetter or DeliveryStage.Completed))
@@ -141,6 +143,26 @@ namespace Chronicle
             AdvanceDays(1);
             Hero.Practice(skill);
             return true;
+        }
+
+        /// <summary>Returns the current reason an inventory action is unavailable, or None if allowed.</summary>
+        public ItemIssue CheckItem(ItemId id, ItemAction action) => Hero.Inventory.Check(this, id, action);
+
+        /// <summary>Practice gained by spending one iron billet and one training day.</summary>
+        public int ForgingGain => Hero.PracticeGain(HeroSkill.Smithing, Item.Get(ItemId.Iron).PracticeBonus);
+
+        /// <summary>Acts on one item. Rejected actions leave money, time and possessions untouched.</summary>
+        public ItemIssue UseItem(ItemId id, ItemAction action)
+        {
+            var issue = CheckItem(id, action);
+            if (issue != ItemIssue.None) return issue;
+            if (action == ItemAction.Forge)
+            {
+                AdvanceDays(1);
+                Hero.Practice(HeroSkill.Smithing, Item.Get(id).PracticeBonus);
+            }
+            Hero.Inventory.Apply(id, action);
+            return ItemIssue.None;
         }
 
         /// <summary>Completes the journey and advances the world if the road crosses New Year.</summary>

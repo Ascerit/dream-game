@@ -8,6 +8,80 @@ namespace Tests;
 public sealed class CampaignSaveStoreTests
 {
     [TestMethod]
+    public void EquipmentAndPurchasesSurviveAndMalformedInventoryIsRejected()
+    {
+        var (directory, path) = CreateSlot();
+        try
+        {
+            var store = new CampaignSaveStore(path);
+            var game = new RegionalCampaign();
+            game.EnterSettlement();
+            game.AcceptDelivery();
+            game.UseItem(ItemId.Hammer, ItemAction.Equip);
+            game.UseItem(ItemId.Iron, ItemAction.Buy);
+            store.Save(game);
+            var saved = File.ReadAllText(path);
+            var bag = store.Load(out _).Hero.Inventory;
+            Assert.AreEqual(6, bag.Marks);
+            Assert.AreEqual(ItemId.Hammer, bag.Worn(GearSlot.Hand));
+            Assert.AreEqual(2, bag.Count(ItemId.Iron));
+            Assert.AreEqual(1, bag.Count(ItemId.Letter));
+            foreach (var edit in new Action<JsonNode>[]
+            {
+                b => b["marks"] = -1,
+                b => b["marks"] = int.MaxValue,
+                b => b["counts"]![(int)ItemId.Letter - 1] = 0,
+                b => b["counts"]![(int)ItemId.Iron - 1] = int.MaxValue,
+                b => b["counts"]![(int)ItemId.Hammer - 1] = 0,
+                b => b["slots"]![(int)GearSlot.Body] = (int)ItemId.Hammer,
+                b => b["slots"]![(int)GearSlot.Hand] = 99
+            })
+            {
+                var invalid = JsonNode.Parse(saved)!;
+                edit(invalid["hero"]!["inventory"]!);
+                File.WriteAllText(path, invalid.ToJsonString());
+                Assert.ThrowsExactly<InvalidDataException>(() => store.Load(out _));
+            }
+        }
+        finally { DeleteSlot(directory, path); }
+    }
+
+    [TestMethod]
+    public void VersionThreeRestoresTheLetterAndOnlyPaysOnceAfterMigration()
+    {
+        var (directory, path) = CreateSlot();
+        try
+        {
+            var store = new CampaignSaveStore(path);
+            var game = new RegionalCampaign();
+            game.EnterSettlement();
+            game.AcceptDelivery();
+            store.Save(game);
+            var old = JsonNode.Parse(File.ReadAllText(path))!;
+            old["hero"]!.AsObject().Remove("inventory");
+            File.WriteAllText(path, old.ToJsonString());
+            Assert.ThrowsExactly<InvalidDataException>(() => store.Load(out _));
+            old["version"] = 3;
+            File.WriteAllText(path, old.ToJsonString());
+            var loaded = store.Load(out _);
+            Assert.AreEqual(8, loaded.Hero.Inventory.Marks);
+            Assert.AreEqual(1, loaded.Hero.Inventory.Count(ItemId.Letter));
+            loaded.LeaveSettlement();
+            loaded.TravelTo(SettlementId.AlderCourt);
+            loaded.EnterSettlement();
+            Assert.IsTrue(loaded.DeliverLetter());
+            loaded.UseItem(ItemId.Boots, ItemAction.Buy);
+            store.Save(loaded);
+            var restored = store.Load(out _);
+            Assert.IsFalse(restored.DeliverLetter());
+            Assert.AreEqual(7, restored.Hero.Inventory.Marks);
+            Assert.AreEqual(0, restored.Hero.Inventory.Count(ItemId.Letter));
+            Assert.AreEqual(1, restored.Hero.Inventory.Count(ItemId.Boots));
+        }
+        finally { DeleteSlot(directory, path); }
+    }
+
+    [TestMethod]
     public void ManualAttributesFocusAndPartialPracticeRoundTripAndInvalidSpendingIsRefused()
     {
         var (directory, path) = CreateSlot();
@@ -62,6 +136,8 @@ public sealed class CampaignSaveStoreTests
             File.WriteAllText(path, old.ToJsonString());
             var loaded = store.Load(out _);
             Assert.AreEqual("Агата", loaded.Hero.Name);
+            Assert.AreEqual(11, loaded.Hero.Inventory.Marks);
+            Assert.AreEqual(1, loaded.Hero.Inventory.Count(ItemId.Scales));
             Assert.AreEqual(16, loaded.Hero.Logistics);
             Assert.AreEqual(10, loaded.Hero.Trading);
             Assert.AreEqual(200, loaded.Hero.Experience);
@@ -148,10 +224,10 @@ public sealed class CampaignSaveStoreTests
             File.WriteAllText(path, "{\"version\":1,");
             Assert.AreEqual(362, store.Load(out _).Day);
 
-            File.WriteAllText(path, "{\"version\":4}");
+            File.WriteAllText(path, "{\"version\":5}");
             Assert.ThrowsExactly<CampaignSaveVersionException>(() => store.Load(out _));
             Assert.ThrowsExactly<CampaignSaveVersionException>(() => store.Save(campaign));
-            Assert.AreEqual("{\"version\":4}", File.ReadAllText(path));
+            Assert.AreEqual("{\"version\":5}", File.ReadAllText(path));
         }
         finally { DeleteSlot(directory, path); }
     }
@@ -193,12 +269,13 @@ public sealed class CampaignSaveStoreTests
             var migrated = store.Load(out bool backup);
             Assert.IsFalse(backup);
             Assert.AreEqual("Эрик", migrated.Hero.Name);
+            Assert.AreEqual(11, migrated.Hero.Inventory.Marks);
             Assert.AreEqual(16, migrated.Hero.Logistics);
             Assert.IsFalse(migrated.DeliverLetter());
             Assert.AreEqual(3, migrated.DeliveryPayment);
             store.Save(migrated);
             var updated = JsonNode.Parse(File.ReadAllText(path))!;
-            Assert.AreEqual(3, updated["version"]!.GetValue<int>());
+            Assert.AreEqual(4, updated["version"]!.GetValue<int>());
             Assert.IsTrue(JsonNode.DeepEquals(saved["world"], updated["world"]));
             Assert.AreEqual(16, store.Load(out _).Hero.Logistics);
         }

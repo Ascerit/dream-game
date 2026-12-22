@@ -37,6 +37,7 @@ namespace DreamGame
             var training = initial.Training;
             var draft = initial;
             var error = Text("", "campaign-notice", "creation-error");
+            var kit = Text("", "inventory-note", "starting-items");
             StartingAttributes manual = null;
             var start = Action(() => StartCampaign(draft, manual), "start-campaign", "Начать путь", primary: true);
             AddChoices(form, "Пол", "sex", SexNames, (int)sex, i => { sex = (HeroSex)i; UpdatePreview(); });
@@ -48,6 +49,7 @@ namespace DreamGame
             actions.Add(start);
             var back = Action(RenderStart, "cancel-creation", "Назад");
             actions.Add(back);
+            form.Add(kit);
             ConnectField(name, back, age);
             ConnectField(age, name, form.Q<Button>("sex-0"));
 
@@ -63,6 +65,7 @@ namespace DreamGame
                 start.SetEnabled(valid && (manual == null || manual.Remaining == 0));
                 draft = new CampaignHero(validName ? trimmed : initial.Name, sex,
                     valid ? age.value : initial.AgeAtStart, family, training);
+                kit.text = StartingItems(draft.Inventory);
                 preview.Clear();
                 if (manual == null)
                 {
