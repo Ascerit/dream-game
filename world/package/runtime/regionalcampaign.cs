@@ -22,12 +22,19 @@ namespace Chronicle
         /// <summary>Creates a world and advances its history to the start of the regional campaign.</summary>
         /// <param name="seed">Positive seed used by the world simulation.</param>
         /// <exception cref="ArgumentOutOfRangeException">The seed is not positive.</exception>
-        public RegionalCampaign(int seed = DefaultSeed) : this(CreateHistory(seed))
+        public RegionalCampaign(int seed = DefaultSeed) : this(CreateHistory(seed), new CampaignHero())
         {
         }
 
-        private RegionalCampaign(Simulation simulation)
+        /// <summary>Starts the same seeded world with the chosen adult background.</summary>
+        public RegionalCampaign(CampaignHero hero, int seed = DefaultSeed)
+            : this(CreateHistory(seed), new CampaignHero(hero.Name, hero.Sex, hero.AgeAtStart, hero.Family, hero.Training))
         {
+        }
+
+        private RegionalCampaign(Simulation simulation, CampaignHero hero)
+        {
+            Hero = hero;
             this.simulation = simulation;
             Journal = simulation.State.Journal.AsReadOnly();
         }
@@ -40,6 +47,9 @@ namespace Chronicle
         }
 
         internal World World => simulation.State;
+        public CampaignHero Hero { get; }
+        // The first campaign day is the character's birthday until birth dates are selectable.
+        public int HeroAge => Hero.AgeAtStart + Year - StartingYear - (Day < StartingDay ? 1 : 0);
         public int Year => simulation.State.Year;
         public int Day { get; private set; } = StartingDay;
         public SettlementId Location { get; private set; } = SettlementId.WhiteFord;
@@ -71,17 +81,20 @@ namespace Chronicle
         {
             if (!CanDeliverLetter) return false;
             Delivery = DeliveryStage.Completed;
+            Hero.PracticeDelivery();
             return true;
         }
 
-        internal static RegionalCampaign Restore(World world, int day, SettlementId location, bool inside, DeliveryStage delivery)
+        internal static RegionalCampaign Restore(World world, int day, SettlementId location, bool inside,
+            DeliveryStage delivery, CampaignHero hero)
         {
-            if (world.Year < StartingYear || day is < 1 or > DaysPerYear ||
+            if (!hero.IsValid() || world.Year < StartingYear || (world.Year == StartingYear && day < StartingDay) ||
+                day is < 1 or > DaysPerYear ||
                 location is not (SettlementId.WhiteFord or SettlementId.AlderCourt) ||
                 delivery is not (DeliveryStage.Available or DeliveryStage.CarryingLetter or DeliveryStage.Completed))
                 throw new InvalidOperationException("Invalid regional campaign state.");
 
-            return new RegionalCampaign(new Simulation(world))
+            return new RegionalCampaign(new Simulation(world), hero)
             {
                 Day = day,
                 Location = location,

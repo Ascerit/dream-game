@@ -1,4 +1,5 @@
 using Chronicle;
+using System.Text.Json.Nodes;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Tests;
@@ -81,10 +82,79 @@ public sealed class CampaignSaveStoreTests
             File.WriteAllText(path, "{\"version\":1,");
             Assert.AreEqual(362, store.Load(out _).Day);
 
-            File.WriteAllText(path, "{\"version\":2}");
+            File.WriteAllText(path, "{\"version\":3}");
             Assert.ThrowsExactly<CampaignSaveVersionException>(() => store.Load(out _));
             Assert.ThrowsExactly<CampaignSaveVersionException>(() => store.Save(campaign));
-            Assert.AreEqual("{\"version\":2}", File.ReadAllText(path));
+            Assert.AreEqual("{\"version\":3}", File.ReadAllText(path));
+        }
+        finally { DeleteSlot(directory, path); }
+    }
+
+    [TestMethod]
+    public void BackgroundAndPracticeSurviveSavingAndOldCampaignsKeepTheirReward()
+    {
+        var (directory, path) = CreateSlot();
+        try
+        {
+            var store = new CampaignSaveStore(path);
+            var hero = new CampaignHero(" Анна-Мария ", HeroSex.Female, 26, FamilyOrigin.Merchants, Apprenticeship.Market);
+            var game = new RegionalCampaign(hero);
+            game.EnterSettlement();
+            game.AcceptDelivery();
+            game.LeaveSettlement();
+            game.TravelTo(SettlementId.AlderCourt);
+            game.EnterSettlement();
+            Assert.IsTrue(game.DeliverLetter());
+            store.Save(game);
+            var saved = JsonNode.Parse(File.ReadAllText(path))!.AsObject();
+            var loaded = store.Load(out _);
+            Assert.AreEqual("Анна-Мария", loaded.Hero.Name);
+            Assert.AreEqual(HeroSex.Female, loaded.Hero.Sex);
+            Assert.AreEqual(26, loaded.HeroAge);
+            Assert.AreEqual(25, loaded.Hero.Trading);
+            Assert.AreEqual(1, loaded.Hero.Logistics);
+            Assert.AreEqual(0, hero.Logistics);
+            Assert.IsFalse(loaded.DeliverLetter());
+            Assert.AreEqual(1, loaded.Hero.Logistics);
+            TravelToNextYear(loaded);
+            Assert.AreEqual(27, loaded.HeroAge);
+
+            saved.Remove("hero");
+            File.WriteAllText(path, saved.ToJsonString());
+            Assert.ThrowsExactly<InvalidDataException>(() => store.Load(out _));
+            saved["version"] = 1;
+            File.WriteAllText(path, saved.ToJsonString());
+            var migrated = store.Load(out bool backup);
+            Assert.IsFalse(backup);
+            Assert.AreEqual("Эрик", migrated.Hero.Name);
+            Assert.AreEqual(16, migrated.Hero.Logistics);
+            Assert.IsFalse(migrated.DeliverLetter());
+            Assert.AreEqual(3, migrated.DeliveryPayment);
+            store.Save(migrated);
+            var updated = JsonNode.Parse(File.ReadAllText(path))!;
+            Assert.AreEqual(2, updated["version"]!.GetValue<int>());
+            Assert.IsTrue(JsonNode.DeepEquals(saved["world"], updated["world"]));
+            Assert.AreEqual(16, store.Load(out _).Hero.Logistics);
+        }
+        finally { DeleteSlot(directory, path); }
+    }
+
+    [TestMethod]
+    public void CorruptHeroRecoversFromPreviousSlot()
+    {
+        var (directory, path) = CreateSlot();
+        try
+        {
+            var store = new CampaignSaveStore(path);
+            var game = new RegionalCampaign();
+            store.Save(game);
+            game.EnterSettlement();
+            store.Save(game);
+            var data = JsonNode.Parse(File.ReadAllText(path))!;
+            data["hero"]!["family"] = 100;
+            File.WriteAllText(path, data.ToJsonString());
+            Assert.IsFalse(store.Load(out bool backup).IsInsideSettlement);
+            Assert.IsTrue(backup);
         }
         finally { DeleteSlot(directory, path); }
     }

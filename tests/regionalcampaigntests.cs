@@ -7,6 +7,25 @@ namespace Tests;
 public sealed class RegionalCampaignTests
 {
     [TestMethod]
+    public void EveryBackgroundHasTheSameBudgetAndTrainingIsIndependentOfFamily()
+    {
+        foreach (var family in Enum.GetValues<FamilyOrigin>())
+        foreach (var training in Enum.GetValues<Apprenticeship>())
+        {
+            var hero = new CampaignHero(family: family, training: training);
+            Assert.AreEqual(77, hero.Strength + hero.Agility + hero.Endurance + hero.Intelligence +
+                hero.Perception + hero.Charisma + hero.Willpower + hero.Constitution);
+            Assert.AreEqual(25, hero.Athletics + hero.Smithing + hero.Trading + hero.Logistics);
+        }
+        Assert.AreEqual(25, new CampaignHero(training: Apprenticeship.Forge).Smithing);
+        Assert.AreEqual(15, new CampaignHero(family: FamilyOrigin.Farmers).Logistics);
+        Assert.ThrowsExactly<ArgumentException>(() => new CampaignHero(" "));
+        Assert.ThrowsExactly<ArgumentException>(() => new CampaignHero("<b>Имя</b>"));
+        Assert.ThrowsExactly<ArgumentException>(() => new CampaignHero(age: 17));
+        Assert.ThrowsExactly<ArgumentException>(() => new CampaignHero(family: (FamilyOrigin)9));
+    }
+
+    [TestMethod]
     public void TheFirstRoadCrossesNewYearAndAdvancesTheSameWorldJournal()
     {
         var campaign = new RegionalCampaign();

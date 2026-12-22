@@ -21,6 +21,7 @@ namespace DreamGame
         private Button travelButton;
         private Button enterButton;
         private Button journalButton;
+        private Button heroButton;
         private Button saveButton;
         private Button loadButton;
         private Label calendar;
@@ -57,7 +58,7 @@ namespace DreamGame
             page.Add(Text("Белый Брод", "campaign-title"));
             page.Add(Text("Пограничная кампания", "campaign-subtitle"));
             var actions = ActionRow(page);
-            var start = Action(StartCampaign, "new-game", "Новая игра", primary: true);
+            var start = Action(RenderCreation, "new-game", "Новая игра", primary: true);
             actions.Add(start);
             var resume = Action(LoadCampaign, "continue-game", "Продолжить");
             resume.SetEnabled(saves.HasSave);
@@ -66,9 +67,9 @@ namespace DreamGame
             Focus(resume.enabledSelf ? resume : start);
         }
 
-        private void StartCampaign()
+        private void StartCampaign(CampaignHero hero)
         {
-            campaign = new RegionalCampaign();
+            campaign = new RegionalCampaign(hero);
             selected = campaign.Location;
             arrival = "";
             saveMessage = "";
@@ -92,6 +93,8 @@ namespace DreamGame
             heading.Add(calendar);
             header.Add(heading);
             var actions = ActionRow(header);
+            heroButton = Action(RenderHero, "open-hero", "Персонаж");
+            actions.Add(heroButton);
             journalButton = Action(OpenJournal, "open-journal", "Летопись");
             actions.Add(journalButton);
             AddSaveButtons(actions);
@@ -140,6 +143,7 @@ namespace DreamGame
             calendar.text = $"Год {campaign.Year} · день {campaign.Day}";
             journalButton.text = $"Летопись · {campaign.Journal.Count}";
             journalButton.SetEnabled(!travelling);
+            heroButton.SetEnabled(!travelling);
             saveButton.SetEnabled(!travelling);
             loadButton.SetEnabled(!travelling && saves.HasSave);
             location.text = travelling ? "В дороге" : $"Вы здесь · {RegionMap.NameOf(campaign.Location)}";
@@ -208,6 +212,7 @@ namespace DreamGame
             var actions = ActionRow(page);
             var leave = Action(LeaveSettlement, "leave-settlement", "К карте");
             actions.Add(leave);
+            actions.Add(Action(RenderHero, "open-hero", "Персонаж"));
             AddSaveButtons(actions);
             if (atWhiteFord)
                 actions.Add(Action(OpenVillage, "walk-white-ford", "Прогуляться по поселению"));
@@ -222,7 +227,7 @@ namespace DreamGame
             {
                 DeliveryStage.CarryingLetter when atWhiteFord => "Письмо у тебя. Отвези его управляющему Ольхового Двора.",
                 DeliveryStage.CarryingLetter => "Управляющий ждёт письмо из Белого Брода. Передай ему запечатанный свёрток.",
-                DeliveryStage.Completed => $"Письмо доставлено. Награда получена · {campaign.DeliveryPayment} марки.",
+                DeliveryStage.Completed => $"Письмо доставлено. Награда получена · {campaign.DeliveryPayment} марки. Логистика +1.",
                 _ when atWhiteFord => $"Староста просит доставить запечатанное письмо в Ольховый Двор. Награда · {RegionalCampaign.DeliveryRewardMarks} марки.",
                 _ => "Управляющий ждёт письмо из Белого Брода. Его можно забрать у старосты."
             };

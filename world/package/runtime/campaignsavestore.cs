@@ -18,7 +18,7 @@ namespace Chronicle
     /// <summary>One local manual slot with an atomic replacement and the previous valid save as a backup.</summary>
     public sealed class CampaignSaveStore
     {
-        private const int Version = 1;
+        private const int Version = 2;
         private const int MaxBytes = 4_000_000;
         private readonly string path;
         private string BackupPath => path + ".bak";
@@ -38,6 +38,7 @@ namespace Chronicle
             [DataMember(Name = "location", IsRequired = true)] public SettlementId Location { get; set; }
             [DataMember(Name = "inside", IsRequired = true)] public bool Inside { get; set; }
             [DataMember(Name = "delivery", IsRequired = true)] public DeliveryStage Delivery { get; set; }
+            [DataMember(Name = "hero")] public CampaignHero? Hero { get; set; }
         }
 
         /// <summary>Uses the supplied file path for the manual slot and adds .bak for its backup.</summary>
@@ -51,7 +52,8 @@ namespace Chronicle
             var checkpoint = new Checkpoint
             {
                 Version = Version, Rules = World.Rules, World = campaign.World, Day = campaign.Day,
-                Location = campaign.Location, Inside = campaign.IsInsideSettlement, Delivery = campaign.Delivery
+                Location = campaign.Location, Inside = campaign.IsInsideSettlement, Delivery = campaign.Delivery,
+                Hero = campaign.Hero
             };
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
@@ -119,14 +121,20 @@ namespace Chronicle
             {
                 if (Serializer(typeof(Header)).ReadObject(stream) is not Header header)
                     throw new InvalidDataException("Missing campaign save version.");
-                if (header.Version != Version) throw new CampaignSaveVersionException(header.Version);
+                if (header.Version is < 1 or > Version) throw new CampaignSaveVersionException(header.Version);
 
                 stream.Position = 0;
                 if (Serializer(typeof(Checkpoint)).ReadObject(stream) is not Checkpoint { World: World world } data)
                     throw new InvalidDataException("Missing campaign world.");
                 if (data.Rules != World.Rules) throw new CampaignSaveVersionException(data.Rules);
                 ValidateWorldData(world);
-                return RegionalCampaign.Restore(world, data.Day, data.Location, data.Inside, data.Delivery);
+                if (data.Version == 1)
+                {
+                    data.Hero = new CampaignHero();
+                    if (data.Delivery == DeliveryStage.Completed) data.Hero.PracticeDelivery();
+                }
+                return RegionalCampaign.Restore(world, data.Day, data.Location, data.Inside, data.Delivery,
+                    data.Hero ?? throw new InvalidDataException("Missing campaign hero."));
             }
             catch (Exception ex) when (ex is SerializationException or XmlException ||
                 ex is InvalidOperationException and not CampaignSaveVersionException)
