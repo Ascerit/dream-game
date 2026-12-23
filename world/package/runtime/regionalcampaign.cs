@@ -101,7 +101,14 @@ namespace Chronicle
                 delivery is not (DeliveryStage.Available or DeliveryStage.CarryingLetter or DeliveryStage.Completed))
                 throw new InvalidOperationException("Invalid regional campaign state.");
 
-            return new RegionalCampaign(new Simulation(world), hero)
+            var simulation = new Simulation(world);
+            // Geography.Settle places the first capital at the centre of the first 3x3 block.
+            int capital = world.Realms[0].Capital;
+            if (capital != world.Width + 1 || capital + 2 >= world.Provinces.Length ||
+                world.Provinces[capital + 1].Home != 0 || world.Provinces[capital + 2].Home != 1)
+                throw new InvalidOperationException("Invalid campaign settlement geometry.");
+
+            return new RegionalCampaign(simulation, hero)
             {
                 Day = day,
                 Location = location,
